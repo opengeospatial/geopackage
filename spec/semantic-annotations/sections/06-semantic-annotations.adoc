@@ -15,6 +15,8 @@ inherit:: http://www.geopackage.org/spec140/#extension_mechanism
 A semantic annotation is a semantically grounded term that can be applied to another concept.
 These requirements define how semantic annotations can be applied to any business object in the current GeoPackage (layers, features, tiles, styles, etc.).
 
+The example tables in this clause are from a GeoPackage of Releasable Basemap Tiles (RBT) that Compusult's WES GeoPackager produced in the Releasable Basemap Tiles code sprint of March 2024, as <<OGC24-010>> shows them in its Annex B.
+
 [requirement]
 ====
 [%metadata]
@@ -39,8 +41,7 @@ CREATE TABLE gpkgext_semantic_annotations (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkg_semantic_annotations>> for an implementation example of the `gpkgext_semantic_annotations` table.
+include::examples/gpkgext_semantic_annotations.adoc[]
 
 NOTE: Semantic annotations can be used for the association of both tilesets and styles to a `GeoDataClass` `type` of semantic annotation.
 
@@ -68,7 +69,6 @@ CREATE TABLE gpkgext_sa_reference (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_sa_references>> for an implementation example of the `gpkgext_sa_reference` table.
+include::examples/gpkgext_sa_reference.adoc[]
 
 NOTE: There can be a many-to-many mapping between business object rows and semantic annotations.
