@@ -114,8 +114,9 @@ A symbol can be shared by all styles, or belong to particular styles. A symbol b
 [%metadata]
 identifier:: /req/geopackage-styling/symbol-styles
 description:: For associating symbols with the styles they belong to
-part:: A symbol that belongs to particular styles SHALL be associated with the semantic annotation of the `Style` type of each of those styles, through `gpkgext_sa_reference` rows (`/req/geopackage-semantic/sa-reference`).
+part:: A symbol meant only for particular styles SHALL be associated with the semantic annotation of the `Style` type of each of those styles, through `gpkgext_sa_reference` rows (`/req/geopackage-semantic/sa-reference`).
 part:: A style SHALL be associated with at most one semantic annotation of the `Style` type, through a `gpkgext_sa_reference` row for its row in `gpkgext_styles`.
+part:: A semantic annotation of the `Style` type SHALL be associated with exactly one style.
 part:: A symbol not associated with any semantic annotation of the `Style` type SHALL be available to all styles.
 part:: The `symbol` value SHALL be unique among the symbols associated with the same semantic annotation of the `Style` type, and unique among the symbols not associated with any semantic annotation of the `Style` type.
 ====
