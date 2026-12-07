@@ -107,6 +107,23 @@ part:: If no existing URI scheme is available, a symbol URI SHOULD take the form
 (`[style]` could be replaced by e.g., `multiple` if the symbol applies to multiple styles)
 ====
 
+A symbol can be shared by all styles, or belong to particular styles. A symbol belongs to a style when both are associated with the same semantic annotation (OGC 24-049) of the `Style` type: one `gpkgext_sa_reference` row for the style's row in `gpkgext_styles`, and one for the symbol's row in `gpkgext_symbols`.
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-styling/symbol-styles
+description:: For associating symbols with the styles they belong to
+part:: A symbol that belongs to particular styles SHALL be associated with the semantic annotation of the `Style` type of each of those styles, through `gpkgext_sa_reference` rows (`/req/geopackage-semantic/sa-reference`).
+part:: A style SHALL be associated with at most one semantic annotation of the `Style` type, through a `gpkgext_sa_reference` row for its row in `gpkgext_styles`.
+part:: A symbol not associated with any semantic annotation of the `Style` type SHALL be available to all styles.
+part:: The `symbol` value SHALL be unique among the symbols associated with the same semantic annotation of the `Style` type, and unique among the symbols not associated with any semantic annotation of the `Style` type.
+====
+
+A symbol name used by a style is looked up first among the symbols associated with the style's semantic annotation of the `Style` type, and then among the symbols not associated with any. A style can therefore replace a shared symbol with one of its own under the same name.
+
+NOTE: In the RBT GeoPackage from the code sprint (OGC 24-010), each of the five styles has its own copy of each of its symbols. Of the 72 distinct symbols, 56 are copied for all five styles; stored once, they would need no semantic annotation of the `Style` type. The other 16 would be associated with the semantic annotations of the `Style` type of the styles that have them.
+
 [requirement]
 ====
 [%metadata]
