@@ -5,6 +5,8 @@
 
 These requirements provide a mechanism to include the style sheets, symbols and fonts needed to portray the data stored in a GeoPackage in one or more style, as intended by the producer.
 
+The example tables in this clause are from a GeoPackage of Releasable Basemap Tiles (RBT) that Compusult's WES GeoPackager produced in the Releasable Basemap Tiles code sprint of March 2024, as <<OGC24-010>> shows them in its Annex B.
+
 [requirement]
 ====
 [%metadata]
@@ -29,8 +31,7 @@ CREATE TABLE gpkgext_styles (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_styles>> for an implementation example of the `gpkgext_styles` table.
+include::examples/gpkgext_styles.adoc[]
 
 [recommendation]
 ====
@@ -41,6 +42,15 @@ part:: Where possible, style URIs SHOULD resolve to a network-accessible resourc
 part:: When that is not possible, style URIs SHOULD be unique.
 part:: If no existing URI scheme is available, a style URI SHOULD take the form of: `gpkgstyle::[geodataclass]::[org]::[style]`
 ====
+
+// TODO (#697): a Core requirement on how styles and `gpkg_contents` entries are associated with a GeoDataClass (and perhaps feature types) goes here, with the three examples below next to it.
+A style and the data it portrays are associated with a GeoDataClass through semantic annotations of the `GeoDataClass` type (OGC 24-049).
+
+include::examples/gpkg_contents.adoc[]
+
+include::examples/gpkgext_semantic_annotations.adoc[]
+
+include::examples/gpkgext_sa_reference.adoc[]
 
 [requirement]
 ====
@@ -66,8 +76,7 @@ CREATE TABLE gpkgext_stylesheets (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_stylesheets>> for an implementation example of the `gpkgext_stylesheets` table.
+See <<compusult-gpkgext_stylesheets>> for an implementation example of the `gpkgext_stylesheets` table.
 
 [requirement]
 ====
@@ -93,8 +102,7 @@ CREATE TABLE gpkgext_symbols (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_symbols>> for an implementation example of the `gpkgext_symbols` table.
+include::examples/gpkgext_symbols.adoc[]
 
 [recommendation]
 ====
@@ -135,8 +143,7 @@ CREATE TABLE gpkgext_symbol_images (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_symbol_images>> for an implementation example of the `gpkgext_symbol_images` table.
+include::examples/gpkgext_symbol_images.adoc[]
 
 NOTE: If a symbol sprite sheet is included as a single image containing multiple symbols, multiple entries of this table will reference the same sprite sheet symbol content entry.
 
@@ -165,8 +172,7 @@ CREATE TABLE gpkgext_symbol_content (
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_symbol_content>> for an implementation example of the `gpkgext_symbol_content` table.
+include::examples/gpkgext_symbol_content.adoc[]
 
 NOTE: Multiple versions of the same image may be included (e.g., both SVG and PNG).
 
@@ -199,8 +205,7 @@ CREATE TABLE gpkgext_fonts(
 )
 ----
 
-// TODO: Include examples from RBT ER?
-// See <<compusult-gpkgext_fonts>> for an implementation example of the `gpkgext_fonts` table.
+include::examples/gpkgext_fonts.adoc[]
 
 [[CartoSymCSSStyleClause]]
 === CartoSym-CSS Style Encoding Requirements
@@ -228,13 +233,44 @@ These requirements define how to include style sheets specified in the https://d
 identifier:: /req/geopackage-styling/mapboxgl-style
 description:: For including MapboxGL style sheets
 part:: Styling rules encode according to the MapboxGL style sheets SHALL be included in the `gpkgext_stylesheets` table.
-part:: The MapboxGL style sheet SHALL refer to a particular tileset by setting the `url` field of a `source` to the GeoDataClass of that tileset, as associated using a `GeoDataClass` type of semantic annotations (`/req/geopackage-styling/semantic-annotations`).
+part:: The MapboxGL style sheet SHALL refer to the data of a `source` by setting its `url` field (its `data` field for a `geojson` source) to the GeoDataClass of that data, or, for a `vector`, `raster` or `raster-dem` source, by setting a `geoDataClass` property of the `source` to it, as associated using a `GeoDataClass` type of semantic annotations (`/req/geopackage-styling/semantic-annotations`).
+part:: When a layer sets `source-layer`, its value SHALL be the name of a feature type of the GeoDataClass of the layer's source: its `gpkg_contents.table_name` for a features table or view, its `gpkgext_vt_layers.name` for a vector tiles layer.
+part:: If the GeoDataClass of a layer's source has more than one feature type in the GeoPackage and the layer portrays only one of them, the layer SHALL set `source-layer`.
 ====
+
+NOTE: The Mapbox GL and MapLibre style specifications prohibit `source-layer` on `geojson` sources and require it on `vector` sources. A style meant to work in those renderers once its sources are resolved therefore uses `vector` sources for layers with `source-layer`, and `geojson` sources only for layers without it.
 
 NOTE: By supporting a TileJSON representation of the schemas associated with a GeoDataClass, it would be possible for the `url` field to both function as a representative data source for the style,
 while also corresponding to a GeoDataClass. However, it does not however limit the use of this style strictly with that representative data source. The style should be suitable to portray
 any data source conforming to the same schemas associated with the GeoDataClass.
 
-NOTE: An alternative was considered to specify the GeoDataClasses for the style in a separate `geoDataClass` property of the source, instead the `url` field.
-A final decision on this approach should consider the possibility of the GeoDataClass registry on the OGC definition server to return a TileJSON representation of the schemas,
-and would benefit from additional implementation testing, as detailed in the Future Work section of this Engineering Report.
+NOTE: With a separate `geoDataClass` property, the `url` field of the source can still point to a representative data source, such as a TileJSON document.
+
+include::examples/gpkgext_stylesheets.adoc[]
+
+[[mapboxgl-sources-geodataclass]]
+.`sources` of the RBT-JOG-3395 Mapbox GL style sheet, each with a `geoDataClass` (from `tests/mbgl/rbt-jog.json` in https://github.com/ecere/libCartoSym[libCartoSym])
+[source,json]
+----
+"sources": {
+    "CULTURAL": {
+        "url": "https://tileserver-rbt-agc-dev.apps.kubic.dev.ngaxc.net/data/CULTURAL.json",
+        "geoDataClass": "https://www.opengis.net/def/geodataclass/NSG/0/rbt-cultural",
+        "type": "vector"
+    },
+    "PHYSICAL": {
+        "url": "https://tileserver-rbt-agc-dev.apps.kubic.dev.ngaxc.net/data/PHYSICAL.json",
+        "geoDataClass": "https://www.opengis.net/def/geodataclass/NSG/0/rbt-physical",
+        "type": "vector"
+    },
+    "HILLSHADE": {
+        "tileSize": 256,
+        "type": "raster",
+        "url": "https://tileserver-rbt-agc-dev.apps.kubic.dev.ngaxc.net/data/HILLSHADE.json",
+        "geoDataClass": "https://www.opengis.net/def/geodataclass/NSG/0/rbt-hillshade",
+        "tiles": [
+            "https://tileserver-rbt-agc-dev.apps.kubic.dev.ngaxc.net/data/HILLSHADE/{z}/{x}/{y}.png"
+        ]
+    }
+}
+----
