@@ -97,7 +97,7 @@ part:: The `uri` of a symbol SHALL be unique within the `gpkgext_symbols` table.
 CREATE TABLE gpkgext_symbols (
    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
    uri TEXT,
-   symbol TEXT NOT NULL,
+   symbol TEXT NOT NULL, -- unique per Style annotation, see /req/geopackage-styling/symbol-styles
    title TEXT NOT NULL,
    description TEXT,
    UNIQUE(uri)
@@ -132,6 +132,41 @@ part:: The `symbol` value SHALL be unique among the symbols associated with the 
 ====
 
 A symbol name used by a style is looked up first among the symbols associated with the style's semantic annotation of the `Style` type, and then among the symbols not associated with any. A style can therefore replace a shared symbol with one of its own under the same name.
+
+The uniqueness of `symbol` in `/req/geopackage-styling/symbol-styles` depends on rows in `gpkgext_sa_reference`, so it cannot be declared as a constraint of the `gpkgext_symbols` table. A view listing the symbols of each style makes both the lookup and a check of that uniqueness short queries.
+
+.Example SQL statement for creating a view of the symbols associated with each style (informative)
+[source,sql]
+----
+CREATE VIEW style_symbols AS
+SELECT st.key_value AS style_id, sy.key_value AS symbol_id
+FROM gpkgext_sa_reference st
+JOIN gpkgext_sa_reference sy ON sy.sa_id = st.sa_id
+JOIN gpkgext_semantic_annotations a ON a.id = st.sa_id AND a.type = 'Style'
+WHERE st.table_name = 'gpkgext_styles'  AND st.key_column_name = 'id'
+  AND sy.table_name = 'gpkgext_symbols' AND sy.key_column_name = 'id';
+----
+
+.Example SQL query for looking up the symbol a style uses for a symbol name, with `:style_id` and `:symbol` as parameters (informative)
+[source,sql]
+----
+SELECT s.id FROM gpkgext_symbols s
+LEFT JOIN style_symbols ss ON ss.symbol_id = s.id AND ss.style_id = :style_id
+WHERE s.symbol = :symbol
+  AND (ss.style_id IS NOT NULL
+       OR s.id NOT IN (SELECT symbol_id FROM style_symbols))
+ORDER BY ss.style_id IS NULL
+LIMIT 1;
+----
+
+.Example SQL query for listing the symbol names that are not unique as `/req/geopackage-styling/symbol-styles` requires; it returns no rows when they are (informative)
+[source,sql]
+----
+SELECT s.symbol, ss.style_id, count(*)
+FROM gpkgext_symbols s
+LEFT JOIN style_symbols ss ON ss.symbol_id = s.id
+GROUP BY s.symbol, ss.style_id HAVING count(*) > 1;
+----
 
 NOTE: In the RBT GeoPackage from the code sprint (OGC 24-010), each of the five styles has its own copy of each of its symbols. Of the 72 distinct symbols, 56 are copied for all five styles; stored once, they would need no semantic annotation of the `Style` type. The other 16 would be associated with the semantic annotations of the `Style` type of the styles that have them.
 
