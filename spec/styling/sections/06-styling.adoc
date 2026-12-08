@@ -88,6 +88,7 @@ part:: Symbols SHALL be defined in a `gpkgext_symbols` table contains containing
 * `symbol`, text naming a specific symbol
 * `description`, an optional text description
 * `uri`, a resolvable URI
+part:: The `uri` of a symbol SHALL be unique within the `gpkgext_symbols` table.
 ====
 
 .Example SQL statement for creating the `gpkgext_symbols` table
@@ -98,7 +99,8 @@ CREATE TABLE gpkgext_symbols (
    uri TEXT,
    symbol TEXT NOT NULL,
    title TEXT NOT NULL,
-   description TEXT
+   description TEXT,
+   UNIQUE(uri)
 )
 ----
 
