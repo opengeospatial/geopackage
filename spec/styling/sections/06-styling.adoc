@@ -233,8 +233,12 @@ These requirements define how to include style sheets specified in the https://d
 identifier:: /req/geopackage-styling/mapboxgl-style
 description:: For including MapboxGL style sheets
 part:: Styling rules encode according to the MapboxGL style sheets SHALL be included in the `gpkgext_stylesheets` table.
-part:: The MapboxGL style sheet SHALL refer to a particular tileset by setting the `url` field of a `source` to the GeoDataClass of that tileset, or by setting a `geoDataClass` property of the `source` to it, as associated using a `GeoDataClass` type of semantic annotations (`/req/geopackage-styling/semantic-annotations`).
+part:: The MapboxGL style sheet SHALL refer to the data of a `source` by setting its `url` field (its `data` field for a `geojson` source) to the GeoDataClass of that data, or, for a `vector`, `raster` or `raster-dem` source, by setting a `geoDataClass` property of the `source` to it, as associated using a `GeoDataClass` type of semantic annotations (`/req/geopackage-styling/semantic-annotations`).
+part:: When a layer sets `source-layer`, its value SHALL be the name of a feature type of the GeoDataClass of the layer's source: its `gpkg_contents.table_name` for a features table or view, its `gpkgext_vt_layers.name` for a vector tiles layer.
+part:: If the GeoDataClass of a layer's source has more than one feature type in the GeoPackage and the layer portrays only one of them, the layer SHALL set `source-layer`.
 ====
+
+NOTE: The Mapbox GL and MapLibre style specifications prohibit `source-layer` on `geojson` sources and require it on `vector` sources. A style meant to work in those renderers once its sources are resolved therefore uses `vector` sources for layers with `source-layer`, and `geojson` sources only for layers without it.
 
 NOTE: By supporting a TileJSON representation of the schemas associated with a GeoDataClass, it would be possible for the `url` field to both function as a representative data source for the style,
 while also corresponding to a GeoDataClass. However, it does not however limit the use of this style strictly with that representative data source. The style should be suitable to portray
