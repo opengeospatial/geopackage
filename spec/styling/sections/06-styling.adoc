@@ -43,8 +43,19 @@ part:: When that is not possible, style URIs SHOULD be unique.
 part:: If no existing URI scheme is available, a style URI SHOULD take the form of: `gpkgstyle::[geodataclass]::[org]::[style]`
 ====
 
-// TODO (#697): a Core requirement on how styles and `gpkg_contents` entries are associated with a GeoDataClass (and perhaps feature types) goes here, with the three examples below next to it.
-A style and the data it portrays are associated with a GeoDataClass through semantic annotations of the `GeoDataClass` type (OGC 24-049).
+A style is written for one or more GeoDataClasses (<<term-geodataclass>>), and can portray any data of those GeoDataClasses, wherever the data is stored. In a GeoPackage, both the styles and the data they portray are associated with their GeoDataClasses through semantic annotations of the `GeoDataClass` type (OGC 24-049).
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-styling/semantic-annotations
+description:: For associating styles and data with GeoDataClasses
+part:: The `gpkg_contents` entry of data that a style in the GeoPackage portrays SHALL be associated, through a `gpkgext_sa_reference` row (`/req/geopackage-semantic/sa-reference`) with `rowid` as `key_column_name`, with a semantic annotation of the `GeoDataClass` type (`/req/geopackage-semantic/semantic-annotations`) whose `uri` is the GeoDataClass of that data.
+part:: A style SHALL be associated, through a `gpkgext_sa_reference` row for its row in `gpkgext_styles`, with the semantic annotation of the `GeoDataClass` type of each GeoDataClass it portrays.
+part:: Two semantic annotations of the `GeoDataClass` type SHALL NOT have the same `uri`.
+====
+
+NOTE: A feature type, such as a layer listed in `gpkgext_vt_layers` (OGC 24-048), is part of the GeoDataClass of its `gpkg_contents` entry, and needs no semantic annotation of its own. The example below, from the code sprint, associates the `gpkgext_vt_layers` rows of the cultural layers with their GeoDataClass.
 
 include::examples/gpkg_contents.adoc[]
 
