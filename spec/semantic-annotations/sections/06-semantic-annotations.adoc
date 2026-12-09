@@ -43,7 +43,24 @@ CREATE TABLE gpkgext_semantic_annotations (
 
 include::examples/gpkgext_semantic_annotations.adoc[]
 
-NOTE: Semantic annotations can be used for the association of both tilesets and styles to a `GeoDataClass` `type` of semantic annotation.
+This document and others give particular values of `type` their meaning. <<known-semantic-annotation-types>> lists those known so far.
+
+[[known-semantic-annotation-types]]
+.Known `type` values for `gpkgext_semantic_annotations` (informative)
+[cols="2,6,3",options="header"]
+|===
+|`type` |Use |Requirements in
+|`GeoDataClass` |Identifies a GeoDataClass (<<term-geodataclass>>) by its `uri`, and associates it with data of that GeoDataClass (such as `gpkg_contents` entries, or `gpkgext_vt_layers` rows of OGC 24-048) and with the styles that portray it (`gpkgext_styles` of OGC 24-050) |This document (`/req/geopackage-semantic/geodataclass-annotations`), OGC 24-050 (`/req/geopackage-styling/semantic-annotations`)
+|`Style` |Associates a style (`gpkgext_styles` of OGC 24-050) with the symbols (`gpkgext_symbols`) and images of symbols (`gpkgext_symbol_images`) that belong to it |OGC 24-050 (`/req/geopackage-styling/symbol-styles`, `/req/geopackage-styling/symbol-image-styles`)
+|===
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-semantic/geodataclass-annotations
+description:: For identifying GeoDataClasses
+part:: Two semantic annotations whose `type` is `GeoDataClass` SHALL NOT have the same `uri`.
+====
 
 [requirement]
 ====
