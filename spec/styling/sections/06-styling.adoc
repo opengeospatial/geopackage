@@ -5,7 +5,7 @@
 
 These requirements provide a mechanism to include the style sheets, symbols and fonts needed to portray the data stored in a GeoPackage in one or more style, as intended by the producer.
 
-The example tables in this clause are from a GeoPackage of Releasable Basemap Tiles (RBT) that Compusult's WES GeoPackager produced in the Releasable Basemap Tiles code sprint of March 2024, as <<OGC24-010>> shows them in its Annex B.
+The example tables in this clause are from a GeoPackage of Releasable Basemap Tiles (RBT) that Compusult's WES GeoPackager produced in the Releasable Basemap Tiles code sprint of March 2024, as <<OGC24-010>> shows them in its Annex B. Where a table has been adapted to follow the recommendations of this clause, its caption says so.
 
 [requirement]
 ====
@@ -16,7 +16,8 @@ part:: Styles to portray the data in a GeoPackage SHALL be defined as entries in
 * `id`, a primary key
 * `style`, text naming a specific style
 * `description`, an optional text description
-* `uri`, a resolvable URI
+* `uri`, an optional URI of the style
+part:: The `uri` of a style, when set, SHALL be unique within the `gpkgext_styles` table.
 ====
 
 .Example SQL statement for creating the `gpkgext_styles` table
@@ -38,9 +39,7 @@ include::examples/gpkgext_styles.adoc[]
 [%metadata]
 identifier:: /rec/geopackage-styling/styles-uris
 description:: Guidance on style URIs
-part:: Where possible, style URIs SHOULD resolve to a network-accessible resource.
-part:: When that is not possible, style URIs SHOULD be unique.
-part:: If no existing URI scheme is available, a style URI SHOULD take the form of: `gpkgstyle::[geodataclass]::[org]::[style]`
+part:: A style URI SHOULD be an `http` or `https` URL on which an HTTP `GET` request, at the time the GeoPackage is produced, returns a style sheet of the style in at least one of the formats of its entries in `gpkgext_stylesheets` (e.g., `https://example.com/ogcapi/styles/coolStyle`).
 ====
 
 // TODO (#697): a Core requirement on how styles and `gpkg_contents` entries are associated with a GeoDataClass (and perhaps feature types) goes here, with the three examples below next to it.
@@ -78,6 +77,8 @@ CREATE TABLE gpkgext_stylesheets (
 
 See <<compusult-gpkgext_stylesheets>> for an implementation example of the `gpkgext_stylesheets` table.
 
+Symbols are stored in three tables. `gpkgext_symbols` holds the definitions of the symbols, `gpkgext_symbol_images` the images that represent them in one or more styles, and `gpkgext_symbol_content` the image data, as individual images or as sprite sheets. Each row of `gpkgext_symbol_images` refers to one entry of `gpkgext_symbol_content` and, for a sprite sheet, to a rectangle of it.
+
 [requirement]
 ====
 [%metadata]
@@ -87,8 +88,8 @@ part:: Symbols SHALL be defined in a `gpkgext_symbols` table contains containing
 * `id`, a primary key
 * `symbol`, text naming a specific symbol
 * `description`, an optional text description
-* `uri`, a resolvable URI
-part:: The `uri` of a symbol SHALL be unique within the `gpkgext_symbols` table.
+* `uri`, an optional URI of the definition of the symbol
+part:: The `uri` of a symbol, when set, SHALL be unique within the `gpkgext_symbols` table.
 ====
 
 .Example SQL statement for creating the `gpkgext_symbols` table
@@ -111,10 +112,7 @@ include::examples/gpkgext_symbols.adoc[]
 [%metadata]
 identifier:: /rec/geopackage-styling/symbol-uris
 description:: Guidance on symbol URIs
-part:: Where possible, symbol URIs SHOULD resolve to a network-accessible resource.
-part:: When that is not possible, symbol URIs SHOULD be unique.
-part:: If no existing URI scheme is available, a symbol URI SHOULD take the form of: `gpkgsym::[geodataclass]::[org]::[style]::[symbol]`
-(`[style]` could be replaced by e.g., `multiple` if the symbol applies to multiple styles)
+part:: A symbol URI SHOULD be an `http` or `https` URL identifying the definition of the symbol, for example in a symbology standard or in an API that publishes it.
 ====
 
 A symbol can be shared by all styles, or belong to particular styles. A symbol belongs to a style when both are associated with the same semantic annotation (OGC 24-049) of the `Style` type: one `gpkgext_sa_reference` row for the style's row in `gpkgext_styles`, and one for the symbol's row in `gpkgext_symbols`.
@@ -133,7 +131,7 @@ part:: The `symbol` value SHALL be unique among the symbols associated with the 
 
 A symbol name used by a style is looked up first among the symbols associated with the style's semantic annotation of the `Style` type, and then among the symbols not associated with any. A style can therefore replace a shared symbol with one of its own under the same name.
 
-The uniqueness of `symbol` in `/req/geopackage-styling/symbol-styles` depends on rows in `gpkgext_sa_reference`, so it cannot be declared as a constraint of the `gpkgext_symbols` table. A view listing the symbols of each style makes both the lookup and a check of that uniqueness short queries.
+The uniqueness of `symbol` in `/req/geopackage-styling/symbol-styles` depends on rows in `gpkgext_sa_reference`, so it cannot be declared as a constraint of the `gpkgext_symbols` table. A view listing the symbols of each style makes the lookup a short query. A check of that uniqueness groups the symbols by their semantic annotation of the `Style` type, as the requirement does, so that it also holds when a semantic annotation of the `Style` type is not associated with exactly one style.
 
 .Example SQL statement for creating a view of the symbols associated with each style (informative)
 [source,sql]
@@ -162,13 +160,15 @@ LIMIT 1;
 .Example SQL query for listing the symbol names that are not unique as `/req/geopackage-styling/symbol-styles` requires; it returns no rows when they are (informative)
 [source,sql]
 ----
-SELECT s.symbol, ss.style_id, count(*)
+SELECT s.symbol, r.sa_id, count(*)
 FROM gpkgext_symbols s
-LEFT JOIN style_symbols ss ON ss.symbol_id = s.id
-GROUP BY s.symbol, ss.style_id HAVING count(*) > 1;
+LEFT JOIN (SELECT r.sa_id, r.key_value AS symbol_id
+           FROM gpkgext_sa_reference r
+           JOIN gpkgext_semantic_annotations a ON a.id = r.sa_id AND a.type = 'Style'
+           WHERE r.table_name = 'gpkgext_symbols' AND r.key_column_name = 'id') r
+  ON r.symbol_id = s.id
+GROUP BY s.symbol, r.sa_id HAVING count(*) > 1;
 ----
-
-NOTE: In the RBT GeoPackage from the code sprint (OGC 24-010), each of the five styles has its own copy of each of its symbols. Of the 72 distinct symbols, 56 are copied for all five styles; stored once, they would need no semantic annotation of the `Style` type. The other 16 would be associated with the semantic annotations of the `Style` type of the styles that have them.
 
 [requirement]
 ====
@@ -204,6 +204,21 @@ NOTE: If a symbol sprite sheet is included as a single image containing multiple
 
 NOTE: Multiple images may be defined for the same symbol so as to offer different resolutions, differerent styles and/or for both an individual and sprite sheet version of the same symbol.
 
+An image of a symbol can be shared by all styles that use the symbol, or belong to particular styles, in the same way as a symbol. Two styles can thereby present the same symbol with different images.
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-styling/symbol-image-styles
+description:: For associating images of symbols with the styles they belong to
+part:: An image of a symbol meant only for particular styles SHALL be associated with the semantic annotation of the `Style` type of each of those styles, through `gpkgext_sa_reference` rows for its row in `gpkgext_symbol_images` (`/req/geopackage-semantic/sa-reference`).
+part:: An image of a symbol not associated with any semantic annotation of the `Style` type SHALL be available to all styles that use the symbol.
+====
+
+The images of a symbol used by a style are looked up first among those associated with the style's semantic annotation of the `Style` type, and then among those not associated with any.
+
+NOTE: In the RBT GeoPackage from the code sprint (OGC 24-010), each of the five styles has its own copy of each of its symbols and of its sprite sheet. The five sprite sheets are copies of two images, one with 56 symbols and one with 72, and the 56 symbols in both sit at different places in the two. Stored once, the 72 symbols would need a semantic annotation of the `Style` type only for the 16 that not every style has. Each of the two sprite sheets would be one `gpkgext_symbol_content` entry, and the `gpkgext_symbol_images` rows referring to it would be associated with the semantic annotations of the `Style` type of the styles that use it.
+
 [requirement]
 ====
 [%metadata]
@@ -213,7 +228,8 @@ part:: The actual data for an image SHALL be encoded in a `gpkgext_symbol_conten
 * `id`, a primary key
 * `format`, the media type (formerly MIME type, e.g., `image/svg+xml` or `image/png`) of the symbol
 * `content`, the actual symbol BLOB
-* `uri`, a resolvable name to uniquely reference a specific content entry e.g., for use in Mapbox GL styles `sprite` property to reference a particular sprite sheet
+* `uri`, an optional URI of the image
+part:: The `uri` of a symbol content entry, when set, SHALL be unique within the `gpkgext_symbol_content` table.
 ====
 
 .Example SQL statement for creating the `gpkgext_symbol_content` table
@@ -223,13 +239,35 @@ CREATE TABLE gpkgext_symbol_content (
    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
    format TEXT NOT NULL,
    content BLOB NOT NULL,
-   uri TEXT NOT NULL
+   uri TEXT,
+   UNIQUE(uri)
 )
 ----
 
 include::examples/gpkgext_symbol_content.adoc[]
 
-NOTE: Multiple versions of the same image may be included (e.g., both SVG and PNG).
+NOTE: Multiple versions of the same image may be included (e.g., both SVG and PNG). A 1x and a 2x copy of a sprite sheet are two entries, each referred to by its own `gpkgext_symbol_images` rows for the same symbols.
+
+[recommendation]
+====
+[%metadata]
+identifier:: /rec/geopackage-styling/symbol-content-uris
+description:: Guidance on symbol content URIs
+part:: A symbol content URI SHOULD be an `http` or `https` URL on which an HTTP `GET` request, at the time the GeoPackage is produced, returns the image stored in `content`, with the media type given in `format` (e.g., `https://example.com/ogcapi/styles/coolStyle/symbols.png`).
+part:: When a Mapbox GL style sheet sets `sprite` and the `uri` of its sprite sheet is set, that `uri` SHOULD be the `sprite` URL followed by `.png` for a sheet whose images have a `pixel_ratio` of 1, or by `@2x.png` for a `pixel_ratio` of 2.
+====
+
+A renderer finds the image of a symbol that a style uses in these steps (informative):
+
+. The style being applied selects one of its style sheets in `gpkgext_stylesheets`, in a format the renderer supports.
+. The style sheet refers to a symbol by its name.
+. The name is looked up in `gpkgext_symbols.symbol` among the symbols of the style, as described after `/req/geopackage-styling/symbol-styles`.
+. The images of that symbol are looked up in `gpkgext_symbol_images` by `symbol_id`, among the images of the style, as described after `/req/geopackage-styling/symbol-image-styles`.
+. The renderer chooses the image that suits it (a sprite sheet or an individual image, its resolution, its format) from the `gpkgext_symbol_content` entries these rows refer to.
+
+None of these steps uses a `uri`: the `uri` columns of `gpkgext_styles`, `gpkgext_symbols` and `gpkgext_symbol_content` are not needed to portray data with the styles in the GeoPackage.
+
+For a Mapbox GL style sheet, the renderer takes the sprite sheet from `gpkgext_symbol_content` and builds the sprite index (the JSON document a Mapbox GL renderer loads with the sprite image) from the `gpkgext_symbol_images` rows that refer to it and are images of the style: `offset_x` and `offset_y` give `x` and `y`, `pixel_ratio` gives `pixelRatio`, and `width` and `height` keep their names. The `sprite` URL in the stored style sheet is not used to find the sprite sheet.
 
 [[FontsClause]]
 === Fonts Requirements
