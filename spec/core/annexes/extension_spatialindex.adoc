@@ -314,7 +314,7 @@ Queries using spatial indexes should contain slightly expanded bounding boxes to
 .. SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'rtree_' \|\| result_set_table_name \|\| '_' \|\| result_set_column_name \|\| '_insert'
 ... Fail if returned sql != result of populating insert trigger template using result_set_table_name for <t> and result_set_column_name for <c>
 .. SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rtree_' \|\| result_set_table_name \|\| '_' \|\| result_set_column_name \|\| '_update%' ORDER BY name ASC
-... Fail if returned sql != result of populating [.line-through]#4# 5 update triggers templates using result_set_table_name for <t> and result_set_column_name for <c>
+... Fail if returned sql != result of populating [.line-through]#{nbsp}4{nbsp}# 5 update trigger templates using result_set_table_name for <t> and result_set_column_name for <c>
 ... Fail if the result set contains the deprecated `update1` and/or `update3` triggers.
 .. SELECT sql FROM sqlite_master WHERE type='trigger' AND name = 'rtree_' \|\| result_set_table_name \|\| '_' \|\| result_set_column_name \|\| '_delete'
 ... Fail if returned sql != result of populating delete trigger template using result_set_table_name for <t> and result_set_column_name for <c>
