@@ -60,7 +60,7 @@ description:: For encoding style sheets
 part:: Style sheets, a list of styling rules encoded in a particular styling language, corresponding to a particular style SHALL be defined as entries in the `gpkgext_stylesheets` table containing the following column:
 * `id`, a primary key
 * `style_id`, a foreign key to `gpkgext_styles`
-* `format`, the format of the stylesheet (e.g., `mbstyle` or `sld`)
+* `format`, the format of the stylesheet (e.g., `cscss`, `csjson`, `mbstyle` or `sld`)
 * `stylesheet`, the actual stylesheet BLOB (since some stylesheets are binary)
 ====
 
@@ -267,10 +267,148 @@ include::examples/gpkgext_fonts.adoc[]
 
 These requirements define how to include style sheets specified using the https://docs.ogc.org/DRAFTS/18-067r4.html#rc-cscss[CartoSym-CSS style encoding] within a GeoPackage.
 
+A CartoSym style sheet does not name any data source. It names feature types, symbols and fonts, and can list the GeoDataClasses that the style as a whole is suitable for. The semantic annotations of the `GeoDataClass` type (`/req/geopackage-styling/semantic-annotations`) determine which data in the GeoPackage a style portrays, and the names in the style sheet are looked up in the tables of the GeoPackage.
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-styling/cscss-style
+description:: For including CartoSym-CSS style sheets
+part:: A CartoSym-CSS style sheet SHALL be included as an entry in the `gpkgext_stylesheets` table with `cscss` as its `format`.
+part:: The `stylesheet` of such an entry SHALL be a style sheet as specified by the Requirements Class "Cartographic Symbology Cascading Style Sheets" (`http://www.opengis.net/spec/cartosym-1/2.0/req/cscss`) of <<OGC18-067r4>>, encoded in UTF-8.
+part:: The style sheet SHALL NOT contain an `.include` directive.
+part:: The value of each `.geoDataClass` metadata line SHALL be the `uri` of a semantic annotation of the `GeoDataClass` type with which the style is associated.
+part:: A feature type name in a selector, either in its short-hand form or as a value compared with `featureType.id`, SHALL be the name of a feature type of a GeoDataClass with which the style is associated: its `gpkgext_vt_layers.name` for a layer of vector tiles, and its `gpkg_contents.table_name` for any other content.
+part:: The `image` of each Image graphic SHALL have an `id`, whose value is the `symbol` of a symbol available to the style (`/req/geopackage-styling/symbol-styles`).
+part:: When a font that the style sheet uses is included in the `gpkgext_fonts` table, the `face` of the Font SHALL be the `family` of that font.
+====
+
+[recommendation]
+====
+[%metadata]
+identifier:: /rec/geopackage-styling/cscss-geodataclass
+description:: Guidance on the GeoDataClasses in a CartoSym-CSS style sheet
+part:: A CartoSym-CSS style sheet SHOULD have a `.geoDataClass` metadata line for each GeoDataClass with which the style is associated, so that the style sheet still identifies them when it is used outside the GeoPackage.
+====
+
+[[cartosym-feature-types]]
+A CartoSym style portrays the contents of the GeoPackage that are associated with the same semantic annotations of the `GeoDataClass` type as the style. <<cartosym-feature-types-table>> gives the values that the `featureType` System Identifier has for each kind of content, and where the names used for feature properties and coverage fields come from. A styling rule whose selectors do not test `featureType` applies to all of these contents (informative).
+
+[[cartosym-feature-types-table]]
+.Feature types of a CartoSym style in a GeoPackage (informative)
+[cols="3,4,2,5",options="header"]
+|===
+|`data_type` in `gpkg_contents` |`featureType.id` |`featureType.type` |Names of properties and fields
+|`features` |`gpkg_contents.table_name` |`vector` |The columns of the table or view
+|`vector-tiles` (OGC 24-048) |`gpkgext_vt_layers.name` |`vector` |`gpkgext_vt_fields.name`, or the columns of the table named by `attributes_table_name`
+|`2d-gridded-coverage` (OGC 17-066) |`gpkg_contents.table_name` |`gridCell` |`field_name` in `gpkg_2d_gridded_coverage_ancillary`
+|`tiles` |`gpkg_contents.table_name` |`map` |`r`, `g`, `b` and `a`
+|===
+
+NOTE: A CartoSym style sheet cannot tell apart two feature types with the same name in different GeoDataClasses. A styling rule that selects the name applies to both.
+
+NOTE: A feature type name that is not an identifier in CartoSym-CSS, such as `roads-2024`, cannot be written in the short-hand form. It is written as a text literal instead: `[featureType.id = 'roads-2024']`.
+
+NOTE: A style sheet that includes others is stored with the included style sheets merged into it, since the relative paths of its `.include` directives refer to files that are not in the GeoPackage. The order in which they are merged is specified in `/req/cscss/include` of <<OGC18-067r4>>.
+
+NOTE: A renderer finds the font of a Font among the entries of `gpkgext_fonts` with its `face` as their `family`, by its weight and style, as described after `/req/geopackage-styling/fonts`. A font not included in the GeoPackage can be taken from the fonts available to the renderer.
+
+NOTE: The image of a symbol is found as described after `/req/geopackage-styling/symbol-content`. The other properties of `image` (such as `url`, `path` and `sprite`) are not needed for that, and can be kept for use outside the GeoPackage. For a symbol on a sprite sheet, the image that the `hotSpot` and `size` of the Image refer to is the symbol's own rectangle, not the whole sheet.
+
+[[cscss-stylesheet-example]]
+.CartoSym-CSS style sheet with two of the layers of the RBT-JOG-3395 style (adapted from the Mapbox GL style sheet of an RBT GeoPackage)
+[source,cscss]
+----
+.title 'RBT-JOG-3395'
+.geoDataClass 'https://www.opengis.net/def/geodataclass/NSG/0/rbt-cultural'
+.geoDataClass 'https://www.opengis.net/def/geodataclass/NSG/0/rbt-physical'
+.geoDataClass 'https://www.opengis.net/def/geodataclass/NSG/0/rbt-hillshade'
+
+// gpkg_contents.table_name of the hillshade tiles
+hillshade3395
+{
+   opacity: 0.2;
+}
+
+// gpkgext_vt_layers.name of a layer in the cultural vector tiles
+utility_point[subclass = 'lighthouse']
+{
+   marker: { elements: [
+      Image { image: { id: 'lighthouse' }; hotSpot: 50 pc 100 pc } // gpkgext_symbols.symbol
+   ] };
+   label: { elements: [
+      Text { text: name; position: 36 -36; alignment: left middle;
+             font: { face: 'Noto Sans'; size: 11; color: black } } // gpkgext_fonts.family of NotoSansRegular
+   ] };
+}
+----
+
 [[CartoSymJSONStyleClause]]
 === CartoSym-JSON Style Encoding Requirements
 
 These requirements define how to include style sheets specified using the https://docs.ogc.org/DRAFTS/18-067r4.html#rc-json[CartoSym-JSON style encoding] within a GeoPackage.
+
+CartoSym-JSON encodes the same model as CartoSym-CSS, so a CartoSym-JSON style sheet finds its data, symbols and fonts in the same way (see <<cartosym-feature-types-table>> and the notes after it).
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-styling/csjson-style
+description:: For including CartoSym-JSON style sheets
+part:: A CartoSym-JSON style sheet SHALL be included as an entry in the `gpkgext_stylesheets` table with `csjson` as its `format`.
+part:: The `stylesheet` of such an entry SHALL be a style sheet as specified by the Requirements Class "JSON Cartographic Symbology" (`http://www.opengis.net/spec/cartosym-1/2.0/req/json`) of <<OGC18-067r4>>.
+part:: The style sheet SHALL NOT contain an `$include` property.
+part:: Each element of the `geoDataClasses` array in `metadata` SHALL be the `uri` of a semantic annotation of the `GeoDataClass` type with which the style is associated.
+part:: A value compared with the `featureType.id` System Identifier in a `selector` SHALL be the name of a feature type of a GeoDataClass with which the style is associated: its `gpkgext_vt_layers.name` for a layer of vector tiles, and its `gpkg_contents.table_name` for any other content.
+part:: The `image` of each Image graphic SHALL have an `id`, whose value is the `symbol` of a symbol available to the style (`/req/geopackage-styling/symbol-styles`).
+part:: When a font that the style sheet uses is included in the `gpkgext_fonts` table, the `face` of the Font SHALL be the `family` of that font.
+====
+
+[recommendation]
+====
+[%metadata]
+identifier:: /rec/geopackage-styling/csjson-geodataclass
+description:: Guidance on the GeoDataClasses in a CartoSym-JSON style sheet
+part:: The `geoDataClasses` array of a CartoSym-JSON style sheet SHOULD list each GeoDataClass with which the style is associated, so that the style sheet still identifies them when it is used outside the GeoPackage.
+====
+
+[[csjson-stylesheet-example]]
+.The style sheet of <<cscss-stylesheet-example>> in CartoSym-JSON
+[source,json]
+----
+{
+   "metadata": {
+      "title": "RBT-JOG-3395",
+      "geoDataClasses": [
+         "https://www.opengis.net/def/geodataclass/NSG/0/rbt-cultural",
+         "https://www.opengis.net/def/geodataclass/NSG/0/rbt-physical",
+         "https://www.opengis.net/def/geodataclass/NSG/0/rbt-hillshade"
+      ]
+   },
+   "stylingRules": [
+      {
+         "selector": { "op": "=", "args": [ { "sysId": "featureType.id" }, "hillshade3395" ] },
+         "symbolizer": { "opacity": 0.2 }
+      },
+      {
+         "selector": { "op": "and", "args": [
+            { "op": "=", "args": [ { "sysId": "featureType.id" }, "utility_point" ] },
+            { "op": "=", "args": [ { "property": "subclass" }, "lighthouse" ] }
+         ] },
+         "symbolizer": {
+            "marker": { "elements": [
+               { "type": "Image", "image": { "id": "lighthouse" }, "hotSpot": [ { "pc": 50 }, { "pc": 100 } ] }
+            ] },
+            "label": { "elements": [
+               { "type": "Text", "text": { "property": "name" },
+                 "position": { "x": 36, "y": -36 }, "alignment": [ "left", "middle" ],
+                 "font": { "face": "Noto Sans", "size": 11, "color": "black" } }
+            ] }
+         }
+      }
+   ]
+}
+----
 
 [[SLDSEStyleClause]]
 === SLD/SE Style Encoding Requirements
