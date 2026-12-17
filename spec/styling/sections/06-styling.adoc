@@ -275,7 +275,119 @@ These requirements define how to include style sheets specified using the https:
 [[SLDSEStyleClause]]
 === SLD/SE Style Encoding Requirements
 
-These requirements define how to include style sheets specified using the https://www.ogc.org/standard/sld/[Stylable Layer Descriptior] / https://www.ogc.org/standard/se/[Symbology Encoding] (SLD/SE) style encoding within a GeoPackage.
+These requirements define how to include style sheets specified using the https://www.ogc.org/standard/sld/[Styled Layer Descriptor] / https://www.ogc.org/standard/se/[Symbology Encoding] (SLD/SE) style encoding within a GeoPackage.
+
+An SLD/SE style sheet does not name a GeoDataClass. The semantic annotations of the `GeoDataClass` type (`/req/geopackage-styling/semantic-annotations`) determine which data in the GeoPackage a style portrays, and the feature types, symbols and fonts that the style sheet names are looked up in the tables of the GeoPackage.
+
+[requirement]
+====
+[%metadata]
+identifier:: /req/geopackage-styling/sld-style
+description:: For including SLD/SE style sheets
+part:: An SLD/SE style sheet SHALL be included as an entry in the `gpkgext_stylesheets` table with `sld` as its `format`.
+part:: The `stylesheet` of such an entry SHALL be a `StyledLayerDescriptor` document of version 1.1.0, as specified by <<OGC05-078r4>>, with the symbolization specified by <<OGC05-077r4>>, encoded in UTF-8.
+part:: Each layer of the style sheet SHALL be a `NamedLayer` with one or more `UserStyle` elements.
+part:: The style sheet SHALL NOT contain an `se:OnlineResource` in place of an `se:FeatureTypeStyle`, `se:CoverageStyle` or `se:Rule`.
+part:: Each `se:FeatureTypeName` and `se:CoverageName` SHALL be the name of a feature type of a GeoDataClass with which the style is associated: its `gpkgext_vt_layers.name` for a layer of vector tiles, and its `gpkg_contents.table_name` for any other content.
+part:: When the `se:FeatureTypeStyle` and `se:CoverageStyle` elements of a `NamedLayer` have no `se:FeatureTypeName` or `se:CoverageName`, the `se:Name` of the `NamedLayer` SHALL be the name of such a feature type.
+part:: The `xlink:href` of the `se:OnlineResource` of each `se:ExternalGraphic` SHALL be the `symbol` of a symbol available to the style (`/req/geopackage-styling/symbol-styles`), and its `se:Format` the `format` of the content of an image of that symbol available to the style.
+part:: When a font that the style sheet uses is included in the `gpkgext_fonts` table, the `font-family` of the `se:Font` SHALL be the `family` of that font.
+====
+
+A styling rule portrays the feature type named by the `se:FeatureTypeName` or `se:CoverageName` of its `se:FeatureTypeStyle` or `se:CoverageStyle`, and otherwise the one named by its `NamedLayer`. The names of the properties that filters and labels use are the columns of a features table or view, and the `gpkgext_vt_fields.name` (or the columns of the table named by `attributes_table_name`) of a layer of vector tiles (OGC 24-048).
+
+NOTE: The `xlink:href` of an `se:ExternalGraphic` is a URI reference. A `symbol` that is not one as it is, such as one containing a space, is written percent-encoded (`my%20symbol` for `my symbol`), and decoded before it is looked up. The image of the symbol is found as described after `/req/geopackage-styling/symbol-content`. An `se:ExternalGraphic` with `se:InlineContent` carries its own image and does not use the symbol tables.
+
+NOTE: SLD/SE knows two values of `font-weight`, `normal` and `bold`. A renderer looks for a font of weight 400 for `normal` and 700 for `bold`, among the entries of `gpkgext_fonts` with the `font-family` as their `family` (see after `/req/geopackage-styling/fonts`).
+
+NOTE: The `se:Name` of the `UserStyle` elements can be the `style` of the entry of the style in `gpkgext_styles`, as in the example below. OGC API - Styles recommends the same for the identifier of a style.
+
+[[sld-stylesheet-example]]
+.SLD/SE style sheet with two of the layers of the RBT-JOG-3395 style (adapted from the Mapbox GL style sheet of an RBT GeoPackage)
+[source,xml]
+----
+<?xml version="1.0" encoding="UTF-8"?>
+<StyledLayerDescriptor version="1.1.0" xmlns="http://www.opengis.net/sld" xmlns:se="http://www.opengis.net/se"
+    xmlns:ogc="http://www.opengis.net/ogc" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.opengis.net/sld http://schemas.opengis.net/sld/1.1.0/StyledLayerDescriptor.xsd">
+   <!-- gpkg_contents.table_name of the hillshade tiles -->
+   <NamedLayer>
+      <se:Name>hillshade3395</se:Name>
+      <UserStyle>
+         <se:Name>RBT-JOG-3395</se:Name>
+         <se:CoverageStyle>
+            <se:CoverageName>hillshade3395</se:CoverageName>
+            <se:Rule>
+               <se:RasterSymbolizer>
+                  <se:Opacity>0.2</se:Opacity>
+               </se:RasterSymbolizer>
+            </se:Rule>
+         </se:CoverageStyle>
+      </UserStyle>
+   </NamedLayer>
+   <!-- gpkgext_vt_layers.name of a layer in the cultural vector tiles -->
+   <NamedLayer>
+      <se:Name>utility_point</se:Name>
+      <UserStyle>
+         <se:Name>RBT-JOG-3395</se:Name>
+         <se:FeatureTypeStyle>
+            <se:FeatureTypeName>utility_point</se:FeatureTypeName>
+            <se:Rule>
+               <ogc:Filter>
+                  <ogc:PropertyIsEqualTo>
+                     <ogc:PropertyName>subclass</ogc:PropertyName>
+                     <ogc:Literal>lighthouse</ogc:Literal>
+                  </ogc:PropertyIsEqualTo>
+               </ogc:Filter>
+               <se:PointSymbolizer>
+                  <se:Graphic>
+                     <se:ExternalGraphic>
+                        <!-- gpkgext_symbols.symbol -->
+                        <se:OnlineResource xlink:type="simple" xlink:href="lighthouse"/>
+                        <se:Format>image/png</se:Format>
+                     </se:ExternalGraphic>
+                     <se:AnchorPoint>
+                        <se:AnchorPointX>0.5</se:AnchorPointX>
+                        <se:AnchorPointY>0</se:AnchorPointY>
+                     </se:AnchorPoint>
+                  </se:Graphic>
+               </se:PointSymbolizer>
+               <se:TextSymbolizer>
+                  <se:Label><ogc:PropertyName>name</ogc:PropertyName></se:Label>
+                  <se:Font>
+                     <!-- gpkgext_fonts.family of NotoSansRegular -->
+                     <se:SvgParameter name="font-family">Noto Sans</se:SvgParameter>
+                     <se:SvgParameter name="font-size">11</se:SvgParameter>
+                  </se:Font>
+                  <se:LabelPlacement>
+                     <se:PointPlacement>
+                        <se:AnchorPoint>
+                           <se:AnchorPointX>0</se:AnchorPointX>
+                           <se:AnchorPointY>0</se:AnchorPointY>
+                        </se:AnchorPoint>
+                        <se:Displacement>
+                           <se:DisplacementX>12</se:DisplacementX>
+                           <se:DisplacementY>12</se:DisplacementY>
+                        </se:Displacement>
+                     </se:PointPlacement>
+                  </se:LabelPlacement>
+                  <se:Halo>
+                     <se:Radius>1.3</se:Radius>
+                     <se:Fill>
+                        <se:SvgParameter name="fill">#FFFFFF</se:SvgParameter>
+                        <se:SvgParameter name="fill-opacity">0.8</se:SvgParameter>
+                     </se:Fill>
+                  </se:Halo>
+                  <se:Fill>
+                     <se:SvgParameter name="fill">#000000</se:SvgParameter>
+                  </se:Fill>
+               </se:TextSymbolizer>
+            </se:Rule>
+         </se:FeatureTypeStyle>
+      </UserStyle>
+   </NamedLayer>
+</StyledLayerDescriptor>
+----
 
 [[CartoSymJSONLStyleClause]]
 === Mapbox GL Styling Specification Requirements
