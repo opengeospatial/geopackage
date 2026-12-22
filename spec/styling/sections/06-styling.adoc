@@ -304,10 +304,15 @@ description:: For optionally including fonts
 part:: If included, fonts required by styles SHALL be encoded in a `gpkgext_fonts` table containing the following column:
 * `id`, a primary key
 * `name`, the name of the font
+* `family`, an optional name of the font family, without the weight or style (e.g., `Noto Sans`)
+* `weight`, an optional weight of the font, as a number from 1 (the thinnest) to 1000 (the heaviest), where 400 is normal and 700 is bold
+* `style`, an optional style of the font: `normal`, `italic` or `oblique`
 * `font`, the TrueType or OpenType font as a BLOB,
-* `glyphs`, a BLOB consisting of a zipped protobuf ranges of signed distanced field glyphs (as returned by the https://docs.mapbox.com/api/maps/font[Mapbox Fonts API]) with `{rangeLo-rangeHi}.pbf` filenames within the zip
+* `glyphs`, a BLOB of glyphs for Mapbox GL style sheets, as described in `/req/geopackage-styling/mapboxgl-style`
 part:: At least `font` or `glyphs` SHALL be included in every entry
 ====
+
+NOTE: A font file that holds several weights or styles, such as a variable font, has no single value for them, so its `weight` or `style` is NULL.
 
 .Example SQL statement for creating the `gpkgext_fonts` table
 [source,sql]
@@ -315,12 +320,37 @@ part:: At least `font` or `glyphs` SHALL be included in every entry
 CREATE TABLE gpkgext_fonts(
    id INTEGER PRIMARY KEY,
    name TEXT UNIQUE,
+   family TEXT,
+   weight INTEGER CHECK (weight BETWEEN 1 AND 1000),
+   style TEXT CHECK (style IN ('normal', 'italic', 'oblique')),
    font BLOB,
    glyphs BLOB
 )
 ----
 
 include::examples/gpkgext_fonts.adoc[]
+
+A renderer that looks up a font by family, weight and style, as CartoSym and SLD/SE styles name fonts, looks among the entries of `gpkgext_fonts` with that `family` for one whose `weight` and `style` are those asked for, or NULL. A font that is not included in the GeoPackage, or not found in it, can be taken from the fonts available to the renderer, for example through FontConfig, or `EnumFontFamilies` and the linked fallback fonts on Windows.
+
+A style that names a font by a single name, as a Mapbox GL `text-font` does, gives its weight by a weight name from <<font-weight-names>>. These are the weight names of https://www.w3.org/TR/css-fonts-4/#font-weight-absolute-values[CSS Fonts], with `Regular` added for 400 and spellings without a space added, as font names use them. Weight names are compared without regard to case (`Semibold` is `SemiBold`).
+
+[[font-weight-names]]
+.Weight names
+[cols="1,4",options="header"]
+|===
+|`weight` |Weight names
+|100 |Thin, Hairline
+|200 |ExtraLight, Extra Light, UltraLight, Ultra Light
+|300 |Light
+|400 |Regular, Normal
+|500 |Medium
+|600 |SemiBold, Semi Bold, DemiBold, Demi Bold
+|700 |Bold
+|800 |ExtraBold, Extra Bold, UltraBold, Ultra Bold
+|900 |Black, Heavy
+|===
+
+NOTE: Including fonts in the GeoPackage is optional: a style can also use fonts that are not included.
 
 [[CartoSymCSSStyleClause]]
 === CartoSym-CSS Style Encoding Requirements
@@ -351,7 +381,16 @@ part:: Styling rules encode according to the MapboxGL style sheets SHALL be incl
 part:: The MapboxGL style sheet SHALL refer to the data of a `source` by setting its `url` field (its `data` field for a `geojson` source) to the GeoDataClass of that data, or, for a `vector`, `raster` or `raster-dem` source, by setting a `geoDataClass` property of the `source` to it, as associated using a `GeoDataClass` type of semantic annotations (`/req/geopackage-styling/semantic-annotations`).
 part:: When a layer sets `source-layer`, its value SHALL be the name of a feature type of the GeoDataClass of the layer's source: its `gpkg_contents.table_name` for a features table or view, its `gpkgext_vt_layers.name` for a vector tiles layer.
 part:: If the GeoDataClass of a layer's source has more than one feature type in the GeoPackage and the layer portrays only one of them, the layer SHALL set `source-layer`.
+part:: A font name in a `text-font` of the style sheet that refers to a font included in `gpkgext_fonts` (`/req/geopackage-styling/fonts`) SHALL either be the `name` of that font, or be made of its `family`, then a weight name from <<font-weight-names>>, which can be left out for weight 400, then `Italic` or `Oblique` for those styles, separated by spaces (e.g., `Noto Sans Bold`, `Noto Sans Italic`, `Noto Sans Bold Italic`). A font whose `weight` or `style` is NULL matches any weight or style in the name.
+part:: The `glyphs` of an entry in `gpkgext_fonts` SHALL be a zip file of protobuf ranges of signed distance field glyphs (as returned by the https://docs.mapbox.com/api/maps/font[Mapbox Fonts API]), with `{rangeLo-rangeHi}.pbf` file names within the zip.
 ====
+
+A renderer finds the font for a font name in a `text-font` in these steps (informative):
+
+. It looks for the entry of `gpkgext_fonts` whose `name` is the font name.
+. Otherwise, it reads the font name from its end: a last word `Italic` or `Oblique` gives the style (`normal` without it), a weight name from <<font-weight-names>> before that gives the weight (400 without one), and the rest is the family. It looks for an entry with that `family` whose `weight` and `style` are those, or NULL, as described after `/req/geopackage-styling/fonts`.
+. Otherwise, it looks for an entry whose `family` is the whole font name, preferring weight 400 and style `normal`. This finds a family whose name ends in a weight name, such as `Arial Black`.
+. Otherwise, it takes the font from those available to it.
 
 NOTE: The Mapbox GL and MapLibre style specifications prohibit `source-layer` on `geojson` sources and require it on `vector` sources. A style meant to work in those renderers once its sources are resolved therefore uses `vector` sources for layers with `source-layer`, and `geojson` sources only for layers without it.
 
