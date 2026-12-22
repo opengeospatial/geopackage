@@ -13,6 +13,7 @@ target:: https://www.opengis.net/spec/geopackage-semantic/1.0/req/core
 classification:: Target Type:Data Product
 abstract-test:: /conf/geopackage-semantic/extensions
 abstract-test:: /conf/geopackage-semantic/semantic-annotations
+abstract-test:: /conf/geopackage-semantic/unique-uris
 abstract-test:: /conf/geopackage-semantic/sa-reference
 ====
 
@@ -51,6 +52,25 @@ test-method::
 *When:* inspecting the `gpkgext_semantic_annotations` table +
 *Then:* +
 - assert that ... +
+--
+====
+
+==== Abstract Test for Requirement Identifying Semantic Concepts
+
+[[conf_geopackage-semantic_unique-uris,/conf/geopackage-semantic/unique-uris]]
+[abstract_test]
+====
+[%metadata]
+identifier:: /conf/geopackage-semantic/unique-uris
+target:: /req/geopackage-semantic/unique-uris
+test-purpose:: Verify that each semantic concept has only one semantic annotation
+test-method::
++
+--
+*Given:* a GeoPackage conforming to the core GeoPackage standard declaring the use of semantic annotations in its extensions +
+*When:* querying the rows of the `gpkgext_semantic_annotations` table +
+*Then:* +
+- assert that no two of them have the same `uri`. +
 --
 ====
 
